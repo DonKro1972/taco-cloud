@@ -20,7 +20,7 @@
     <url>https://github.com/DonKro1972/taco-cloud</url>
 
     <properties>
-        <java.version>21</java.version>
+        		<java.version>21</java.version>
     </properties>
 
     <dependencies>

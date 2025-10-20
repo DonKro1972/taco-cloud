@@ -1,4 +1,4 @@
-package com.kenneth.taco;
+package com.kenneth.taco.domain;
 
 import java.util.ArrayList;
 import java.util.List;
