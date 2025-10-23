@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.SessionAttributes;
+
 import lombok.extern.slf4j.Slf4j;
 
 import com.kenneth.taco.domain.Ingredient;
@@ -56,6 +57,8 @@ public class DesignTacoController {
     // Kjører før både GET og POST requests, slik at ingrediensene alltid er tilgjengelige.
     @ModelAttribute
     public void addIngredientsToModel(Model model) {
+        log.debug("=== DEBUG: Adding ingredients to model ===");
+        
         // Ultra-moderne Java 21: var keyword, Map.of pattern, og addAllAttributes
         // Skaper et Map med alle ingredient-typer som keys og filtrerte lister som values
         var ingredientsByType = Arrays.stream(Type.values())
@@ -64,8 +67,16 @@ public class DesignTacoController {
                 type -> filterByType(AVAILABLE_INGREDIENTS, type) // Value: filtrerte ingredienser
             ));
         
+        // Debug: Log hvor mange ingredienser vi har per type
+        ingredientsByType.forEach((typeName, ingredients) -> {
+            log.debug("Type '{}': {} ingredients", typeName, ingredients.size());
+            ingredients.forEach(ingredient -> 
+                log.debug("  - {} ({})", ingredient.getName(), ingredient.getId()));
+        });
+        
         // Legger til alle attributes på én gang - mer effektivt enn forEach
         model.addAllAttributes(ingredientsByType);
+        log.debug("Added {} ingredient types to model", ingredientsByType.size());
     }
 
     // Denne metoden kjører automatisk hvis "tacoOrder" ikke finnes i session.
@@ -91,8 +102,20 @@ public class DesignTacoController {
     // allerede populert Model med ingredienser (wrap, protein, osv.), en tom Taco
     // for skjemaet, og en TacoOrder fra session for å samle opp designede tacos.
     @GetMapping
-    public String showDesignForm() {
-        log.info("Displaying taco design form");
+    public String showDesignForm(Model model) {
+        log.info("=== DEBUG: Displaying taco design form ===");
+        log.debug("Available ingredient types: {}", Arrays.toString(Type.values()));
+        log.debug("Total ingredients loaded: {}", AVAILABLE_INGREDIENTS.size());
+        
+        // Debug: Log alle model attributes for debugging
+        model.asMap().forEach((key, value) -> {
+            if (value instanceof List<?> list) {
+                log.debug("Model attribute '{}' contains {} items", key, list.size());
+            } else {
+                log.debug("Model attribute '{}': {}", key, value.getClass().getSimpleName());
+            }
+        });
+        
         return "design";
     }
 
@@ -113,28 +136,48 @@ public class DesignTacoController {
     @PostMapping
     public String processTaco(@ModelAttribute Taco taco,
                              @ModelAttribute TacoOrder tacoOrder) {
+        log.info("=== DEBUG: Processing taco submission ===");
+        log.debug("Received taco: {}", taco);
+        log.debug("Current order has {} tacos", tacoOrder.getTacos().size());
+        
+        // Debug: Vis detaljert informasjon om ingredienser
+        if (taco.getIngredients() != null) {
+            log.debug("Selected ingredients:");
+            taco.getIngredients().forEach(ingredient -> {
+                log.debug("  - {} ({}): {}", ingredient.getId(), ingredient.getType(), ingredient.getName());
+            });
+        } else {
+            log.warn("No ingredients selected!");
+        }
+        
         // Modern validering: Bruk domain object sine egne valideringsmetoder
         if (!taco.isValid()) {
+            log.warn("=== VALIDATION FAILED ===");
             log.warn("Invalid taco submission: {}", taco);
+            log.warn("Taco name: '{}'", taco.getName());
+            log.warn("Ingredients count: {}", taco.getIngredients() != null ? taco.getIngredients().size() : 0);
             return "design"; // Returner til skjema med valideringsfeil
         }
         
         // Legg til designet taco i brukerens ordre (lagret i session)
         tacoOrder.addTaco(taco);
+        log.info("Taco added to order. Order now contains {} tacos", tacoOrder.getTacos().size());
         
         // Ultra-moderne Java 21: Text blocks for strukturert logging med placeholders
         // Stream API med method reference og .toList() for å vise ingrediens-navn
         log.info("""
-                Taco processed successfully:
+                === TACO PROCESSED SUCCESSFULLY ===
                 - Name: {}
                 - Ingredients: {}
                 - Total ingredients: {}
+                - Order total tacos: {}
                 """, 
                 taco.getName(), 
                 taco.getIngredients().stream()
                     .map(Ingredient::getName)  // Method reference kunne vært ::getName
                     .toList(),                 // Java 16+ feature
-                taco.getIngredients().size());
+                taco.getIngredients().size(),
+                tacoOrder.getTacos().size());
         
         // POST-Redirect-GET pattern: Redirect for å unngå duplicate submissions
         return "redirect:/orders/current";
